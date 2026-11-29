@@ -1,0 +1,27 @@
+A colleague of mine would like me to discuss with you the opportunity to exclude variable rep_type (meaning "has heard of the crisis") from the CORE group and consider it rather to be an explanatory variable. I don't consider this a good idea since it is strongly correlated with krize_rep and it is logically related. What is your opinion?
+**************************************************************************************************
+This is a genuinely interesting methodological question and your instinct is well-founded, but let me work through both sides carefully.
+
+**The case for your colleague's position**
+
+`rep_type` (awareness/recognition of the replication crisis) could be framed as a precondition for the other CORE items: you cannot perceive the crisis as severe in your field if you have never heard of it. Under that logic it belongs on the right-hand side — a mediator or moderator between the structural predictors (FACTORS, FIELD, FREQ, DEM) and the perceived-severity outcomes. This is a defensible causal story and not uncommon in survey research on awareness vs. concern.
+
+**The case against — and why I think you are right**
+
+There are several problems with treating `rep_type` as a predictor:
+
+First, **the correlation structure militates against it**. If `rep_type` is strongly correlated with `krize_rep` (and presumably with the other ordinal CORE items), adding it as a predictor of those items creates near-collinearity. It would absorb variance from the other predictors, suppressing their coefficients, and the model would essentially be predicting "do you think the crisis is serious?" partly from "do you know the crisis exists?" — which is tautological rather than explanatory.
+
+Second, **it conflates awareness with endorsement**. Recognition ("I have heard of this") and assessment ("I think this is severe") are analytically distinct, but in survey data on a relatively specialised topic they are empirically entangled in ways that are hard to disentangle without an experimental or longitudinal design. Treating one as the cause of the other on cross-sectional data is an assumption, not a finding.
+
+Third, **the PCA solution already handles this cleanly**. If `rep_type` and `krize_rep` load on the same component in the oblimin solution — which they apparently do, given your note about strong correlation — the factor structure is telling you they measure the same latent construct. Forcing `rep_type` out of the outcome block and into the predictor block would split a coherent construct across the two sides of the equation.
+
+Fourth, **it creates a selection problem**. `rep_type` is binary and determines who answered the full CORE battery in the first place. If you condition on `rep_type = 1` by including it as a predictor, you are implicitly restricting inference to the aware subsample — but respondents who say they have not heard of the crisis are still informative about the structural predictors, and dropping or conditioning on them changes the estimand.
+
+**One genuine nuance**
+
+The strongest version of your colleague's argument would be a **mediation model**: the structural factors (publication pressure, open science norms, etc.) predict awareness (`rep_type`), which in turn predicts perceived severity. That framing keeps `rep_type` in a causal chain rather than simply as a predictor, and it would be estimable with the data you have. But it is a different and more complex analysis — not a simple respecification of the regression — and it would need to be justified theoretically, not just empirically.
+
+**Bottom line**
+
+Keep `rep_type` in the CORE outcome group. The correlation with `krize_rep` is evidence for, not against, this decision: it shows they are measuring the same underlying phenomenon (engagement with the replication crisis as a reality), which is precisely what a composite outcome variable should do. If the reviewer pushing this idea is concerned about the binary/ordinal mixing within CORE, the cleaner response is the sensitivity check you already have (COR0 as a single first-component outcome) rather than a wholesale reclassification of `rep_type`.
