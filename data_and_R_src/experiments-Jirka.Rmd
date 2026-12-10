@@ -491,6 +491,9 @@ my.vars$kar_nejlepsi <- 3 - my.vars$kar_nejlepsi    # 1 = Ne, 2 = Ano
 my.vars$gender <- ifelse(my.vars$gender == 2, NA,
                          ifelse(my.vars$gender == 3, 1, 0))   # 0 = Muž, 1 = Žena, Ostatní -> NA
 
+# How is it with relation between cinnost_exper and nerep_jaCizi if we consider also the NA values?
+table(my.vars[,c("cinnost_exper","nerep_jaCizi")],useNA = "ifany")
+
 ```
 
 PCA analysis for the groups using the dataset "my.vars"
