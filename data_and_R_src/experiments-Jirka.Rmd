@@ -490,10 +490,18 @@ my.vars$rep_podil <- 12 - my.vars$rep_podil # 1 = all reproducible results, ... 
 my.vars$kar_nejlepsi <- 3 - my.vars$kar_nejlepsi    # 1 = Ne, 2 = Ano
 my.vars$gender <- ifelse(my.vars$gender == 2, NA,
                          ifelse(my.vars$gender == 3, 1, 0))   # 0 = Muž, 1 = Žena, Ostatní -> NA
+```
 
-# How is it with relation between cinnost_exper and nerep_jaCizi if we consider also the NA values?
+
+```{r}
+# How is it with relations between cinnost_* and nerep_jaCizi if we consider also the NA values?
+# cinnost_* has these states: "1. místo", "2. místo", "3. místo", "Tuto činnost nedělám" 
+table(my.vars[,c("cinnost_matem","nerep_jaCizi")],useNA = "ifany")
+table(my.vars[,c("cinnost_model","nerep_jaCizi")],useNA = "ifany")
+table(my.vars[,c("cinnost_teori","nerep_jaCizi")],useNA = "ifany")
 table(my.vars[,c("cinnost_exper","nerep_jaCizi")],useNA = "ifany")
-
+table(my.vars[,c("cinnost_kateg","nerep_jaCizi")],useNA = "ifany")
+table(my.vars[,c("cinnost_vyvoj","nerep_jaCizi")],useNA = "ifany")
 ```
 
 PCA analysis for the groups using the dataset "my.vars"
