@@ -19,7 +19,7 @@ source("split_half_congruence.R")
 dir.create("report_numbers", showWarnings = FALSE)
 
 ## ---- run the analysis for all groups (also rewrites the PDF figures) -------
-res <- PCA.analysis(my.vars, groups)
+res <- PCA.analysis(my.vars, groups, sign_flip = list(ACTIVITY = 1))
 
 ## ---- A. retention numbers ---------------------------------------------------
 retention <- do.call(rbind, lapply(names(res), function(g) {
@@ -52,7 +52,7 @@ write.csv(retention, "report_numbers/A_retention.csv", row.names = FALSE)
 
 ## ---- B. varimax loadings ----------------------------------------------------
 varimax_tab <- do.call(rbind, lapply(names(res), function(g) {
-  L <- unclass(res[[g]]$varimax$loadings)[, 1:2, drop = FALSE]
+  L <- res[[g]]$varimax_L          # already sign-flipped by PCA.analysis()
   data.frame(group = g, variable = rownames(L), RC1 = L[, 1], RC2 = L[, 2],
              row.names = NULL)
 }))
@@ -61,14 +61,16 @@ print(varimax_tab, digits = 3, row.names = FALSE)
 write.csv(varimax_tab, "report_numbers/B_varimax.csv", row.names = FALSE)
 
 ## ---- C. oblique (oblimin) pattern and structure, component correlation ------
-ob <- lapply(res, function(r) principal(r$R, nfactors = 2, rotate = "oblimin"))
-oblique_tab <- do.call(rbind, lapply(names(ob), function(g) {
-  o <- ob[[g]]
-  P <- unclass(o$loadings)
-  S <- unclass(o$Structure)
+## Use the already sign-flipped oblimin stored by PCA.analysis() rather than
+## recomputing from scratch (which would lose the sign flip).
+oblique_tab <- do.call(rbind, lapply(names(res), function(g) {
+  obl <- res[[g]]$oblimin
+  P   <- obl$pattern
+  S   <- obl$structure
+  phi <- obl$phi[1, 2]
   do.call(rbind, lapply(colnames(P), function(cn)
     data.frame(group = g, variable = rownames(P), component = cn,
-               pattern = P[, cn], structure = S[, cn], phi = o$Phi[1, 2],
+               pattern = P[, cn], structure = S[, cn], phi = phi,
                row.names = NULL)))
 }))
 cat("\n=== C. Oblique (oblimin): pattern, structure, component correlation phi ===\n")
@@ -120,3 +122,55 @@ print(scales[, c("group", "variable", "n_valid", "n_missing", "n_categories",
 cat("\nFull code-to-label mapping:\n")
 print(scales[, c("variable", "all_codes")], row.names = FALSE)
 write.csv(scales, "report_numbers/E_scales.csv", row.names = FALSE)
+
+## ---- F. Three-component oblimin for FACTORS ---------------------------------
+## Needed for Appendix: oblimin pattern loadings of the 3-FAC alternative model.
+## Components are numbered by congruence with the varimax solution (via factor.congruence)
+## and signed so that the largest absolute pattern loading is positive.
+ob3_raw <- principal(res$FACTORS$R, nfactors = 3, rotate = "oblimin")
+P3 <- unclass(ob3_raw$loadings)[, 1:3, drop = FALSE]
+S3 <- unclass(ob3_raw$Structure)[, 1:3, drop = FALSE]
+Wt3 <- ob3_raw$weights[, 1:3, drop = FALSE]
+phi3 <- ob3_raw$Phi[1:3, 1:3, drop = FALSE]
+
+## Match component order to varimax (2-component) loadings for consistency
+Lvm2 <- res$FACTORS$varimax_L                      # 2-col varimax matrix
+cg   <- abs(factor.congruence(P3, Lvm2))           # 3×2 congruence matrix
+## Greedy match: assign the best-matching column of P3 to RC1 and RC2,
+## leaving the third as RC3.
+used <- integer(0)
+ord  <- integer(3)
+for (k in 1:2) {
+  best <- which.max(apply(cg[, k, drop = FALSE], 1,
+                          function(x) { x[used] <- -Inf; max(x) }))
+  ## re-do ignoring already-used rows
+  cg_tmp <- cg[, k]; cg_tmp[used] <- -Inf
+  best   <- which.max(cg_tmp)
+  ord[k] <- best
+  used   <- c(used, best)
+}
+ord[3] <- setdiff(1:3, used)
+P3  <- P3[,  ord]; S3  <- S3[, ord]; Wt3 <- Wt3[, ord]
+phi3 <- phi3[ord, ord]
+
+## Sign: largest absolute pattern loading positive per component
+sg3 <- ifelse(P3[cbind(apply(abs(P3), 2, which.max), 1:3)] < 0, -1, 1)
+P3  <- sweep(P3,  2, sg3, "*")
+S3  <- sweep(S3,  2, sg3, "*")
+Wt3 <- sweep(Wt3, 2, sg3, "*")
+phi3 <- phi3 * outer(sg3, sg3)
+colnames(P3) <- colnames(S3) <- colnames(Wt3) <- c("RC1", "RC2", "RC3")
+dimnames(phi3) <- list(c("RC1","RC2","RC3"), c("RC1","RC2","RC3"))
+
+fac3_tab <- data.frame(
+  variable  = rownames(P3),
+  pattern1  = P3[, 1], pattern2 = P3[, 2], pattern3 = P3[, 3],
+  structure1 = S3[, 1], structure2 = S3[, 2], structure3 = S3[, 3],
+  row.names = NULL
+)
+cat("\n=== F. FACTORS 3-component oblimin (pattern loadings) ===\n")
+print(fac3_tab, digits = 3, row.names = FALSE)
+cat("\nComponent correlations (phi):\n")
+print(round(phi3, 4))
+write.csv(fac3_tab, "report_numbers/F_fac3_oblimin.csv", row.names = FALSE)
+write.csv(as.data.frame(phi3), "report_numbers/F_fac3_phi.csv")

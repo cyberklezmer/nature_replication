@@ -343,9 +343,24 @@ for (i in 5:6){
   my[[ordinal.vars[i]]] <- ordered(my[[ordinal.vars[i]]], 
                                     levels = c("10%","20%","30%","40%","50%","60%","70%","80%","90%","100%"))
 }
+# for (i in 7:12){
+#   my[[ordinal.vars[i]]] <- ordered(my[[ordinal.vars[i]]], 
+#                                     levels = c("1. místo","2. místo","3. místo","Tuto činnost nedělám"))
+# }
+
+# The cinnost_* variables are recoded so that higher numeric values indicate
+# MORE engagement with that activity type:
+#   4 = primary activity ("1. místo")
+#   3 = secondary activity ("2. místo")
+#   2 = tertiary activity ("3. místo")
+#   1 = not done ("Tuto činnost nedělám")
+# This reversal ensures that PCA components with high loadings on a cinnost variable
+# correspond to researchers who frequently engage in that activity.
 for (i in 7:12){
-  my[[ordinal.vars[i]]] <- ordered(my[[ordinal.vars[i]]], 
-                                    levels = c("1. místo","2. místo","3. místo","Tuto činnost nedělám"))
+  my[[ordinal.vars[i]]] <- ordered(
+    my[[ordinal.vars[i]]],
+    levels = c("Tuto činnost nedělám", "3. místo", "2. místo", "1. místo")
+  )
 }
 
 boolean.vars <- c(
@@ -389,7 +404,7 @@ group.nerep <- c("nerep_jaMuj", "nerep_jaCizi", "nerep_oniMuj")
 
 # An important problem is the missing data in frek_hacking: 
 # 494 of 878 respondents (56%) are NA, compared with 60 to 118 for the other frek_* items. 
-# That probably means many respondents could not judge p-hacking (for example, fields that don’t use significance testing).
+# That probably means many respondents could not judge p-hacking (for example, fields that don't use significance testing).
 # Dropping frek_hacking does not change the conclusion. 
 # Both versions give the same number of PCA components, so the item can be left out without changing the structure.
 #
@@ -404,41 +419,56 @@ group.obor <- c("obor_dotovany", "obor_konkuren", "obor_tlak", "obor_rychly", "o
 # group.sociodem <- c("gender", "vek", "kar_praxe", "kar_titul", "kar_citace", "kar_nejlepsi", "kar_kategorie")
 group.sociodem <- c("gender", "vek", "kar_praxe", "kar_titul", "kar_citace", "kar_nejlepsi")
 
-group.core <- c("rep_podil", "krize_rep", "nerep_problem",  "nerep_narust", "rep_type")
+group.core <- c("rep_podil", "krize_rep", "nerep_problem", "nerep_narust", "rep_type")
 
-groups <- list(FACTORS=group.fakt, NOREP=group.nerep, FREQ=group.freq, FIELD=group.obor, DEM=group.sociodem, CORE=group.core)
+# Research activity type (question 49: coded 4 = primary, 3 = secondary, 2 = tertiary, 1 = not done,
+# so that higher values indicate more engagement with that activity type).
+group.cinnost <- c("cinnost_matem", "cinnost_model", "cinnost_teori",
+                   "cinnost_exper", "cinnost_kateg", "cinnost_vyvoj")
+
+groups <- list(
+  FACTORS  = group.fakt,
+  NOREP    = group.nerep,
+  FREQ     = group.freq,
+  FIELD    = group.obor,
+  DEM      = group.sociodem,
+  CORE     = group.core,
+  ACTIVITY = group.cinnost
+)
 
 group_names_full <- c(
-  FACTORS = "Factors contributing to non-reproducibility",
-  NOREP = "Replication failure experience",
-  FREQ = "Perceived prevalence of questionable research practices",
-  FIELD = "Features of one’s research field",
-  DEM = "Respondent demographics and career profile",
-  CORE = "Reproducibility crisis awareness and perceptions"
+  FACTORS  = "Factors contributing to non-reproducibility",
+  NOREP    = "Replication failure experience",
+  FREQ     = "Perceived prevalence of questionable research practices",
+  FIELD    = "Features of one's research field",
+  DEM      = "Respondent demographics and career profile",
+  CORE     = "Reproducibility crisis awareness and perceptions",
+  ACTIVITY = "Primary research activity type"
 )
 
 group_colors <- c(
-  FACTORS = "#AED6F1",  # light blue
-  NOREP = "#A9DFBF",  # light green
-  FREQ = "#F9E79F",  # light yellow
-  FIELD = "#F5CBA7",  # light orange
-  DEM = "#D7BDE2",  # light purple
-  CORE = "#F1948A"  # light red
+  FACTORS  = "#AED6F1",  # light blue
+  NOREP    = "#A9DFBF",  # light green
+  FREQ     = "#F9E79F",  # light yellow
+  FIELD    = "#F5CBA7",  # light orange
+  DEM      = "#D7BDE2",  # light purple
+  CORE     = "#F1948A",  # light red
+  ACTIVITY = "#D5DBDB"   # light grey
 )
 
 # --- Dark colors for PC nodes (same hue, dark version) ---
 pc_colors <- c(
-  FACTORS = "#1A5276",  # dark blue
-  NOREP = "#1E8449",  # dark green
-  FREQ = "#B7950B",  # dark yellow/gold
-  FIELD = "#A04000",  # dark orange
-  DEM = "#6C3483",  # dark purple
-  CORE = "#922B21"  # dark red
+  FACTORS  = "#1A5276",  # dark blue
+  NOREP    = "#1E8449",  # dark green
+  FREQ     = "#B7950B",  # dark yellow/gold
+  FIELD    = "#A04000",  # dark orange
+  DEM      = "#6C3483",  # dark purple
+  CORE     = "#922B21",  # dark red
+  ACTIVITY = "#424949"   # dark grey
 )
 
 groups.together <- Reduce(union, groups)
-setdiff(union(explanatory.vars2,union(dependent.var,dependent.var2)), union(groups.together,vars.to.delete))
-
+setdiff(union(explanatory.vars2, union(dependent.var, dependent.var2)), union(groups.together, vars.to.delete))
 ```
 Prepare data for analysis that requires ordinal numerical variables 
 Currently it is applied to explanatory.vars2

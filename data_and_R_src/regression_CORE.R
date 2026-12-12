@@ -46,15 +46,16 @@ if (!exists("res")) {
   source("data_and_R_src/PCA_analysis.R")
   res <- PCA.analysis(my.vars, groups)
 }
-stopifnot(all(c("FACTORS", "FIELD", "FREQ", "DEM", "NOREP", "CORE") %in% names(res)))
+stopifnot(all(c("FACTORS", "FIELD", "FREQ", "DEM", "NOREP", "CORE", "ACTIVITY") %in% names(res)))
 
 # predictor blocks: component scores (FAC1 ... NOR1) and single variables
 blocks <- list(
-  FACTORS = c("FAC1", "FAC2"),                  # oblimin RC1, RC2
-  FIELD   = c("FLD1", "FLD2"),                  # oblimin RC1, RC2
-  FREQ    = c("FRQ1", "frek_positiv"),          # oblimin RC1 + the single item
-  DEM     = c("DEM1", "gender", "top_journal"), # seniority + two single variables
-  NOREP   = c("NOR1", "nerep_jaCizi"))          # first component + one single item
+  FACTORS  = c("FAC1", "FAC2"),                  # oblimin RC1, RC2
+  FIELD    = c("FLD1", "FLD2"),                  # oblimin RC1, RC2
+  FREQ     = c("FRQ1", "frek_positiv"),          # oblimin RC1 + the single item
+  DEM      = c("DEM1", "gender", "top_journal"), # seniority + two single variables
+  NOREP    = c("NOR1", "nerep_jaCizi"),          # first component + one single item
+  ACTIVITY = c("ACT1", "ACT2"))                  # oblimin RC1 (experimentalist), RC2
 # extra block for a sensitivity analysis: FIELD as ONE component (first unrotated PC);
 # parallel analysis gave one component for FIELD and its second component was the least
 # stable one in the split-half check
@@ -94,7 +95,7 @@ for (v in names(expected_codes)) {
     warning(v, ": codes differ from the expected ", min(expected_codes[[v]]), "-",
             max(expected_codes[[v]]), " without NA. Is my.vars the data with the corrected coding?")
 }
-expected_cc <- c(FACTORS = 343, NOREP = 451, FREQ = 582, FIELD = 878, DEM = 873, CORE = 700)
+expected_cc <- c(FACTORS = 343, NOREP = 451, FREQ = 582, FIELD = 878, DEM = 873, CORE = 700, ACTIVITY = 597)
 cc_now <- sapply(names(expected_cc), function(g) sum(complete.cases(get_items(g, my.vars))))
 cat("\nComplete cases per group (now / in the report):\n")
 print(rbind(now = cc_now, report = expected_cc))
@@ -102,14 +103,27 @@ if (any(cc_now != expected_cc)) warning("Complete cases differ from the report: 
 
 ## ---- 2. fixed score weights ----------------------------------------------------
 # oblimin solution of the group correlation matrix, columns matched to the varimax
-# numbering and signed so that the largest |loading| is positive (as in the report)
+# numbering and signed so that the largest |loading| is positive (as in the report).
+# When PCA.analysis() was called with sign_flip (e.g. for ACTIVITY), the stored
+# res[[g]]$oblimin already carries the flipped pattern and weights. In that case
+# we read directly from res rather than recomputing, so the sign convention here
+# matches the report and the PCA figures exactly.
 oblimin_weights <- function(g) {
+  if (!is.null(res[[g]]$oblimin)) {
+    # Use the already-computed (and possibly sign-flipped) solution from PCA.analysis()
+    P  <- res[[g]]$oblimin$pattern[, 1:2, drop = FALSE]
+    Wt <- res[[g]]$oblimin$weights[, 1:2, drop = FALSE]
+    phi_val <- res[[g]]$oblimin$phi[1, 2]
+    colnames(P) <- colnames(Wt) <- c("RC1", "RC2")
+    return(list(P = P, W = Wt, phi = phi_val))
+  }
+  # Fallback: recompute from scratch (for groups not stored in res$oblimin)
   R  <- res[[g]]$R
   vm <- unclass(principal(R, nfactors = 2, rotate = "varimax")$loadings)[, 1:2]
   ob <- principal(R, nfactors = 2, rotate = "oblimin")
   P  <- unclass(ob$loadings)[, 1:2]
   Wt <- ob$weights[, 1:2, drop = FALSE]
-  rownames(Wt) <- rownames(P) <- colnames(R)      # weights rows follow the columns of R
+  rownames(Wt) <- rownames(P) <- colnames(R)
   phi <- ob$Phi
   cg <- abs(factor.congruence(P, vm))
   if (cg[1, 2] + cg[2, 1] > cg[1, 1] + cg[2, 2]) {
@@ -123,7 +137,7 @@ oblimin_weights <- function(g) {
   colnames(P) <- colnames(Wt) <- c("RC1", "RC2")
   list(P = P, W = Wt, phi = phi[1, 2])
 }
-ob <- lapply(setNames(nm = c("FACTORS", "FIELD", "DEM", "FREQ", "CORE")), oblimin_weights)
+ob <- lapply(setNames(nm = c("FACTORS", "FIELD", "DEM", "FREQ", "CORE", "ACTIVITY")), oblimin_weights)
 
 cat("\n=== 2. Oblimin pattern loadings used for the scores (compare with the report appendix) ===\n")
 for (g in names(ob)) {
@@ -154,15 +168,18 @@ pc1_weights <- function(g) {
 }
 nor_w <- pc1_weights("NOREP")
 
-W <- list(FAC1 = ob$FACTORS$W[, 1], FAC2 = ob$FACTORS$W[, 2],
-          FLD1 = ob$FIELD$W[, 1],   FLD2 = ob$FIELD$W[, 2],
-          DEM1 = ob$DEM$W[, 1],     FRQ1 = ob$FREQ$W[, 1],
+W <- list(FAC1 = ob$FACTORS$W[, 1],  FAC2 = ob$FACTORS$W[, 2],
+          FLD1 = ob$FIELD$W[, 1],    FLD2 = ob$FIELD$W[, 2],
+          DEM1 = ob$DEM$W[, 1],      FRQ1 = ob$FREQ$W[, 1],
           NOR1 = nor_w,
-          COR1 = ob$CORE$W[, 1],    COR2 = ob$CORE$W[, 2],
+          ACT1 = ob$ACTIVITY$W[, 1], ACT2 = ob$ACTIVITY$W[, 2],
+          COR1 = ob$CORE$W[, 1],     COR2 = ob$CORE$W[, 2],
           FLD0 = pc1_weights("FIELD"), COR0 = pc1_weights("CORE"))
 stopifnot(!anyNA(unlist(W)), all(vapply(W, function(w) !is.null(names(w)), logical(1))))
 grp_of <- c(FAC1 = "FACTORS", FAC2 = "FACTORS", FLD1 = "FIELD", FLD2 = "FIELD",
-            DEM1 = "DEM", FRQ1 = "FREQ", NOR1 = "NOREP", COR1 = "CORE", COR2 = "CORE",
+            DEM1 = "DEM", FRQ1 = "FREQ", NOR1 = "NOREP",
+            ACT1 = "ACTIVITY", ACT2 = "ACTIVITY",
+            COR1 = "CORE", COR2 = "CORE",
             FLD0 = "FIELD", COR0 = "CORE")
 
 # score = standardised items %*% weights; NA if an item of the group is missing
@@ -283,7 +300,7 @@ write.csv(block_res, file.path(out_dir, "block_models.csv"), row.names = FALSE)
 # Items of FACTORS, FIELD, FREQ, DEM and CORE are imputed. NOREP is not: answers
 # "I do not do experiments" / "I do not remember" are structurally missing, so all
 # models with NOREP use only respondents with observed NOREP items.
-imp_groups <- c("FACTORS", "FIELD", "FREQ", "DEM", "CORE")
+imp_groups <- c("FACTORS", "FIELD", "FREQ", "DEM", "CORE", "ACTIVITY")
 imp_vars   <- unique(unlist(lapply(imp_groups, function(g) names(res[[g]]$pca$center))))
 imp_dat    <- as.data.frame(lapply(my.vars[, imp_vars], to_num))
 cat("\n=== 4. Multiple imputation: ", m_imp, " data sets, predictive mean matching, ",
@@ -298,18 +315,20 @@ Dlist <- lapply(seq_len(m_imp), function(i) {
   L <- complete(imp, i)
   d <- cbind(as.data.frame(std(make_scores(L, no_nor))),
              singles(L, c("gender", "top_journal", "frek_positiv")),
-             D0[, c("NOR1", "nerep_jaCizi")])             # NOREP stays as observed
+             D0[, c("NOR1", "nerep_jaCizi")])             # NOREP stays as observed (structural missing)
   d$gender[is.na(D0$gender)] <- NA                        # gender 'other': not imputed, excluded
   d[core_items] <- L[core_items]
   d$krize_rep_noDK <- ifelse(d$krize_rep == 2, NA, d$krize_rep)
   d
 })
+# ACTIVITY is imputed (non-structural missingness), so ACT1/ACT2 are already in Dlist via make_scores(L, no_nor)
 keep_for <- function(y) if (mid) !is.na(D0[[y]]) else rep(TRUE, nrow(D0))
 
 x_all <- function(use_norep, field1 = FALSE) {
   b <- blocks
   if (field1) b$FIELD <- blocks_extra$FIELD_1comp        # FIELD as one component
-  unlist(b[c("FACTORS", "FIELD", "FREQ", "DEM", if (use_norep) "NOREP")], use.names = FALSE)
+  unlist(b[c("FACTORS", "FIELD", "FREQ", "DEM", "ACTIVITY", if (use_norep) "NOREP")],
+         use.names = FALSE)
 }
 
 run_joint <- function(use_norep, field1 = FALSE) {
@@ -441,7 +460,7 @@ writeLines(rows, file.path(out_dir, "wald_FLD_rows.tex"))
 # The numbering of the components follows the order returned by psych::principal() (largest
 # variance first); check the printed pattern loadings before interpreting them.
 alt_k      <- c(3, 4)
-alt_groups <- c(FACTORS = "FAC", FIELD = "FLD", FREQ = "FRQ", DEM = "DEM")
+alt_groups <- c(FACTORS = "FAC", FIELD = "FLD", FREQ = "FRQ", DEM = "DEM", ACTIVITY = "ACT")
 
 oblimin_k <- function(g, k) {                   # k oblimin components, largest |loading| positive
   R   <- res[[g]]$R
@@ -473,7 +492,7 @@ for (k in alt_k) for (g in names(alt_groups)) {
                variable = rep(rownames(o$P), times = k), pattern = as.vector(o$P),
                row.names = NULL)
 }
-one_comp <- c(FACTORS = "FAC0", FREQ = "FRQ0", DEM = "DEM0")      # FIELD: FLD0 and NOREP: NOR1 exist
+one_comp <- c(FACTORS = "FAC0", FREQ = "FRQ0", DEM = "DEM0", ACTIVITY = "ACT0")  # FIELD: FLD0 and NOREP: NOR1 exist
 for (gg in names(one_comp)) {                                       # one unrotated component
   nm <- one_comp[[gg]]
   W_alt[[nm]] <- pc1_weights(gg); grp_alt[nm] <- gg
@@ -501,23 +520,25 @@ ok_g     <- !is.na(D0$gender)                    # gender "other" is excluded ev
 keep_alt <- function(y) keep_for(y) & ok_g
 stopifnot(!anyNA(W_alt), all(c("FAC0", "FRQ0", "DEM0") %in% names(D02)))
 
-x_k <- function(k, use_norep)                    # all k components of FACTORS, FIELD, FREQ, DEM
+x_k <- function(k, use_norep)                    # all k components of FACTORS, FIELD, FREQ, DEM, ACTIVITY
   c(unlist(lapply(alt_groups, function(p) paste0(p, k, "c", seq_len(k))), use.names = FALSE),
     if (use_norep) c("NOR1", "nerep_jaCizi"))
-x_1 <- function(use_norep) c("FAC0", "FLD0", "FRQ0", "DEM0", if (use_norep) "NOR1")
+x_1 <- function(use_norep) c("FAC0", "FLD0", "FRQ0", "DEM0", "ACT0", if (use_norep) "NOR1")
 # FACTORS-only k-component models: k oblimin components for FACTORS, benchmark spec elsewhere.
-# FIELD: FLD1 + FLD2; FREQ: FRQ1 + frek_positiv; DEM: DEM1 + gender + top_journal.
+# FIELD: FLD1 + FLD2; FREQ: FRQ1 + frek_positiv; DEM: DEM1 + gender + top_journal; ACTIVITY: ACT1, ACT2.
 x_fac3 <- function(use_norep)
   c("FAC3c1", "FAC3c2", "FAC3c3",               # 3 oblimin components of FACTORS
     blocks$FIELD,                                 # FLD1, FLD2
     blocks$FREQ,                                  # FRQ1, frek_positiv
     blocks$DEM,                                   # DEM1, gender, top_journal
+    blocks$ACTIVITY,                              # ACT1, ACT2
     if (use_norep) blocks$NOREP)                  # NOR1, nerep_jaCizi
 x_fac4 <- function(use_norep)
   c("FAC4c1", "FAC4c2", "FAC4c3", "FAC4c4",     # 4 oblimin components of FACTORS
     blocks$FIELD,                                 # FLD1, FLD2
     blocks$FREQ,                                  # FRQ1, frek_positiv
     blocks$DEM,                                   # DEM1, gender, top_journal
+    blocks$ACTIVITY,                              # ACT1, ACT2
     if (use_norep) blocks$NOREP)                  # NOR1, nerep_jaCizi
 
 adj_r2 <- function(r2, n, k) 1 - (1 - r2) * (n - 1) / (n - k)   # k = number of coefficients incl. intercept
@@ -590,7 +611,7 @@ for (use_norep in c(FALSE, TRUE)) {
   specs <- c(list(list(x_all(use_norep), paste("2 oblimin + single items (report),", nl), outcomes_all)),
              lapply(alt_k, function(k)
                list(x_k(k, use_norep), paste(k, "oblimin components,", nl), outcomes)),
-             list(list(x_fac3(use_norep), paste("3 oblimin FACTORS + benchmark rest,", nl), outcomes)),
+             list(list(x_fac3(use_norep), paste("3 oblimin FACTORS + benchmark rest,", nl), outcomes_all)),
              list(list(x_fac4(use_norep), paste("4 oblimin FACTORS + benchmark rest,", nl), outcomes)),
              list(list(x_1(use_norep), paste("1 unrotated component,", nl), outcomes_all)))
   for (s in specs) {

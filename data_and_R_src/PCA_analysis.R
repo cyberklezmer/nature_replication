@@ -28,7 +28,7 @@ library(psych)
 library(ggplot2)
 library(ggrepel)
 
-PCA.analysis <- function(w, groups, out_dir = "figures") {
+PCA.analysis <- function(w, groups, out_dir = "figures", sign_flip = NULL) {
 
   if (is.character(groups)) groups <- list(group = groups)
   if (is.null(names(groups))) names(groups) <- paste0("group", seq_along(groups))
@@ -232,6 +232,28 @@ PCA.analysis <- function(w, groups, out_dir = "figures") {
 
     ## 5. oblimin-rotated two-component solution (components may correlate)
     obl <- oblimin_solution(fit$R, L)
+    
+    ## Optional sign flip for specified components of specified groups.
+    ## sign_flip is a named list, e.g. list(ACTIVITY = 1) to negate RC1 of ACTIVITY.
+    ## Use when the automatic "largest absolute loading positive" rule gives a
+    ## counterintuitive direction.
+    if (!is.null(sign_flip) && g %in% names(sign_flip)) {
+      for (j in sign_flip[[g]]) {
+        # varimax
+        L[, j]       <- -L[, j]
+        # oblimin pattern, structure, weights
+        obl$pattern[, j]  <- -obl$pattern[, j]
+        obl$structure[, j]<- -obl$structure[, j]
+        obl$weights[, j]  <- -obl$weights[, j]
+        # unrotated pca (affects score plots)
+        if (j <= ncol(pca$rotation)) {
+          pca$rotation[, j] <- -pca$rotation[, j]
+          if (!is.null(pca$x)) pca$x[, j] <- -pca$x[, j]
+        }
+      }
+      vm_pct <- 100 * colSums(L^2) / p_items   # recompute after flip (unchanged but safe)
+    }
+    
     plot_loadings(obl$pattern,
                   paste0("RC1 (", round(obl$pct[1], 1), "%)"),
                   paste0("RC2 (", round(obl$pct[2], 1), "%)"),
@@ -262,6 +284,7 @@ PCA.analysis <- function(w, groups, out_dir = "figures") {
       n_complete   = sum(complete.cases(dat)),
       n_obs_pa     = n_obs_pa,              # sample size given to parallel analysis
       varimax_pct  = vm_pct,                # % of variance per rotated component
+      varimax_L    = L,                     # varimax loadings (after sign flip if any)
       oblimin      = obl                    # pattern, structure, weights, phi, pct
     )
 
