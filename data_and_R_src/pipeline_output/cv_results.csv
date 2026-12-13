@@ -1,0 +1,5 @@
+"outcome","model","cvR2_MI","cvR2_MI_sd","cvR2_CC","cvR2_CC_sd"
+"COR1","without NOREP",0.087,0.003,-0.167,0.321
+"COR2","without NOREP",0.165,0.009,-0.041,0.23
+"COR1","with NOREP",0.087,0.006,-0.353,0.7
+"COR2","with NOREP",0.188,0.008,-0.341,0.73
