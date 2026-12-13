@@ -13,8 +13,8 @@
 
 library(psych)
 
-source("PCA_analysis.R")
-source("split_half_congruence.R")
+source("data_and_R_src/PCA_analysis.R")
+source("data_and_R_src/split_half_congruence.R")
 
 dir.create("report_numbers", showWarnings = FALSE)
 

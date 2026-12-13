@@ -245,6 +245,10 @@ PCA.analysis <- function(w, groups, out_dir = "figures", sign_flip = NULL) {
         obl$pattern[, j]  <- -obl$pattern[, j]
         obl$structure[, j]<- -obl$structure[, j]
         obl$weights[, j]  <- -obl$weights[, j]
+        # oblimin component correlations: negating component j flips phi[j,k] for all k != j
+        obl$phi[j, ]  <- -obl$phi[j, ]
+        obl$phi[, j]  <- -obl$phi[, j]
+        obl$phi[j, j] <-  1   # diagonal stays 1
         # unrotated pca (affects score plots)
         if (j <= ncol(pca$rotation)) {
           pca$rotation[, j] <- -pca$rotation[, j]

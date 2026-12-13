@@ -17,6 +17,8 @@ library(ggrepel)
 library(knitr)
 source("functions.R")
 
+if (!exists("PLOT.MOSAIC.PLOTS")) PLOT.MOSAIC.PLOTS <- FALSE
+
 
 
 ## --------------------------------------------------------------------------------------------------------------

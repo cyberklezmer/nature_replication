@@ -76,9 +76,9 @@ group_variable_importance <- function(importance_df, original_vars) {
       }
       
       # Calculate summary statistics
-      total_imp <- sum(related_importance$Importance)
-      max_imp <- max(related_importance$Importance)
-      mean_imp <- mean(related_importance$Importance)
+      total_imp <- sum(related_importance$Composite_Importance)
+      max_imp <- max(related_importance$Composite_Importance)
+      mean_imp <- mean(related_importance$Composite_Importance)
       
       grouped_importance <- rbind(grouped_importance, data.frame(
         Original_Variable = orig_var,
