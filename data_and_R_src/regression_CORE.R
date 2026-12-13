@@ -520,6 +520,44 @@ ok_g     <- !is.na(D0$gender)                    # gender "other" is excluded ev
 keep_alt <- function(y) keep_for(y) & ok_g
 stopifnot(!anyNA(W_alt), all(c("FAC0", "FRQ0", "DEM0") %in% names(D02)))
 
+# ---- standardised raw items for the all-items model --------------------------------
+# Collect all predictor-group items (imputed) plus the three singles. Standardise on
+# the full sample (mean / sd of original data) so that coefficients are in SD units,
+# matching the PCA-score models. Binary variables are NOT standardised (same convention
+# as in the main analysis). NOREP items (nerep_jaCizi + the items of the NOREP group)
+# are not imputed and stay as observed.
+pred_groups_items <- c("FACTORS", "FIELD", "FREQ", "DEM", "ACTIVITY")
+all_pred_items    <- unique(unlist(lapply(pred_groups_items,
+                                          function(g) names(res[[g]]$pca$center))))
+# means and sds from the original data (before imputation), for standardisation.
+# All items are standardised, including those that also appear as singles (frek_positiv,
+# gender, top_journal / kar_nejlepsi). To avoid column-name clashes with the existing
+# 0/1 and standardised-single columns already in Dlist2, the item columns are appended
+# with the suffix "_si" (standardised item).
+si_names <- paste0(all_pred_items, "_si")
+item_ref <- list(
+  mean = setNames(sapply(all_pred_items, function(v) mean(to_num(my.vars[[v]]), na.rm = TRUE)), si_names),
+  sd   = setNames(sapply(all_pred_items, function(v) stats::sd(to_num(my.vars[[v]]), na.rm = TRUE)), si_names)
+)
+std_items <- function(data) {
+  mat <- sapply(all_pred_items, function(v) {
+    x <- if (v %in% names(data)) to_num(data[[v]]) else rep(NA_real_, nrow(data))
+    (x - item_ref$mean[[paste0(v, "_si")]]) / item_ref$sd[[paste0(v, "_si")]]
+  })
+  colnames(mat) <- si_names
+  as.data.frame(mat, check.names = FALSE)
+}
+D02    <- cbind(D02,    std_items(my.vars))
+Dlist2 <- lapply(seq_len(m_imp), function(i)
+  cbind(Dlist2[[i]], std_items(complete(imp, i))))
+
+# predictor list for the all-items model: all standardised items (suffix _si) plus the
+# NOREP single item (nerep_jaCizi, 0/1, already in Dlist2). gender and top_journal are
+# among the DEM items and are included via their _si columns (standardised 0/1 equivalents).
+x_items <- function(use_norep)
+  c(si_names,                                   # all standardised predictor-group items
+    if (use_norep) c("NOR1", "nerep_jaCizi"))   # NOREP: score + single item (observed only)
+
 x_k <- function(k, use_norep)                    # all k components of FACTORS, FIELD, FREQ, DEM, ACTIVITY
   c(unlist(lapply(alt_groups, function(p) paste0(p, k, "c", seq_len(k))), use.names = FALSE),
     if (use_norep) c("NOR1", "nerep_jaCizi"))
@@ -613,7 +651,8 @@ for (use_norep in c(FALSE, TRUE)) {
                list(x_k(k, use_norep), paste(k, "oblimin components,", nl), outcomes)),
              list(list(x_fac3(use_norep), paste("3 oblimin FACTORS + benchmark rest,", nl), outcomes_all)),
              list(list(x_fac4(use_norep), paste("4 oblimin FACTORS + benchmark rest,", nl), outcomes)),
-             list(list(x_1(use_norep), paste("1 unrotated component,", nl), outcomes_all)))
+             list(list(x_1(use_norep), paste("1 unrotated component,", nl), outcomes_all)),
+             list(list(x_items(use_norep), paste("all individual items,", nl), outcomes_all)))
   for (s in specs) {
     r <- run_alt(s[[1]], s[[2]], s[[3]])
     alt_out[[length(alt_out) + 1]] <- r

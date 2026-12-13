@@ -1,0 +1,7 @@
+"test","item","n","JT_stat","p_value","direction"
+"all 4 categories","rep_podil_rev",715,62115.5,5e-04,"decreasing"
+"all 4 categories","nerep_problem",786,62186.5,5e-04,"decreasing"
+"all 4 categories","nerep_narust",782,73399,5e-04,"decreasing"
+"categories 2-3-4 only","rep_podil_rev",628,45822.5,5e-04,"decreasing (2->3->4)"
+"categories 2-3-4 only","nerep_problem",695,46755,5e-04,"decreasing (2->3->4)"
+"categories 2-3-4 only","nerep_narust",691,54943,5e-04,"decreasing (2->3->4)"
